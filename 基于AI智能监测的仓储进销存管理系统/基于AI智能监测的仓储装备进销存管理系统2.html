@@ -1,0 +1,2355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI智能仓储装备进销存管理系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Inter', "Microsoft YaHei", sans-serif;
+            background: #f1f5f9;
+        }
+        
+        .login-bg {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%);
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .login-bg::before {
+            content: '';
+            position: absolute;
+            width: 200%; height: 200%;
+            background: radial-gradient(circle, rgba(59,130,246,0.1) 0%, transparent 70%);
+            animation: float 20s infinite linear;
+        }
+        
+        @keyframes float {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        
+        .sidebar-item {
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        
+        .sidebar-item:hover, .sidebar-item.active {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+        }
+        
+        .sidebar-item.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+        
+        .card-hover {
+            transition: all 0.3s ease;
+        }
+        
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        
+        .pulse-ring {
+            position: relative;
+        }
+        
+        .pulse-ring::before {
+            content: '';
+            position: absolute;
+            left: 50%; top: 50%;
+            transform: translate(-50%, -50%);
+            width: 100%; height: 100%;
+            border-radius: 50%;
+            border: 2px solid #10b981;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+        }
+        
+        .scan-line {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 2px;
+            background: linear-gradient(90deg, transparent, #3b82f6, transparent);
+            animation: scan 3s linear infinite;
+        }
+        
+        @keyframes scan {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.4s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .status-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        
+        .status-normal { background: #dcfce7; color: #166534; }
+        .status-warning { background: #fef3c7; color: #92400e; }
+        .status-danger { background: #fee2e2; color: #991b1b; }
+        .status-ai { background: #e0e7ff; color: #3730a3; }
+        .status-info { background: #e0f2fe; color: #0369a1; }
+        
+        .progress-bar {
+            height: 8px;
+            border-radius: 4px;
+            background: #e2e8f0;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s ease;
+        }
+        
+        .ai-chat-bubble {
+            position: relative;
+            background: #eff6ff;
+            border-left: 3px solid #3b82f6;
+        }
+        
+        .modal-overlay {
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+        }
+        
+        .table-row:hover {
+            background: #f8fafc;
+        }
+        
+        .toast {
+            animation: toastSlide 0.3s ease-out;
+        }
+        
+        @keyframes toastSlide {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        .permission-denied {
+            position: relative;
+            pointer-events: none;
+            opacity: 0.6;
+        }
+        
+        .permission-denied::after {
+            content: '🔒 仅管理员';
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            white-space: nowrap;
+            z-index: 10;
+        }
+        
+        .user-readonly input, .user-readonly select, .user-readonly textarea {
+            background: #f1f5f9 !important;
+            pointer-events: none;
+        }
+        
+        .user-readonly button:not(.btn-view) {
+            display: none !important;
+        }
+        
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- 登录页面 -->
+    <div id="login-page" class="login-bg">
+        <div class="w-full max-w-md relative z-10 p-4">
+            <div class="bg-white/10 backdrop-blur-lg rounded-3xl p-8 border border-white/20 shadow-2xl">
+                <div class="text-center mb-8">
+                    <div class="w-16 h-16 bg-gradient-to-br from-blue-500 to-cyan-400 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
+                        <i class="fas fa-warehouse text-2xl text-white"></i>
+                    </div>
+                    <h1 class="text-2xl font-bold text-white mb-2">智仓AI管理系统</h1>
+                    <p class="text-slate-300 text-sm">基于AI智能监测的仓储装备进销存管理</p>
+                </div>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-300 mb-1">用户名</label>
+                        <div class="relative">
+                            <i class="fas fa-user absolute left-3 top-3 text-slate-400"></i>
+                            <input type="text" id="login-username" placeholder="请输入用户名" value="admin" 
+                                class="w-full pl-10 pr-4 py-2.5 bg-white/10 border border-white/20 rounded-xl text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-slate-300 mb-1">密码</label>
+                        <div class="relative">
+                            <i class="fas fa-lock absolute left-3 top-3 text-slate-400"></i>
+                            <input type="password" id="login-password" placeholder="请输入密码" value="123456" 
+                                class="w-full pl-10 pr-4 py-2.5 bg-white/10 border border-white/20 rounded-xl text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between text-sm">
+                        <label class="flex items-center gap-2 text-slate-300 cursor-pointer">
+                            <input type="checkbox" checked class="rounded bg-white/10 border-white/20 text-blue-500">
+                            <span>记住我</span>
+                        </label>
+                        <a href="#" class="text-blue-400 hover:text-blue-300">忘记密码？</a>
+                    </div>
+
+                    <button onclick="handleLogin()" class="w-full py-3 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white rounded-xl font-medium shadow-lg shadow-blue-500/30 transition-all transform hover:scale-[1.02]">
+                        <i class="fas fa-sign-in-alt mr-2"></i>登录系统
+                    </button>
+
+                    <div class="mt-6 p-4 bg-white/5 rounded-xl border border-white/10">
+                        <p class="text-xs text-slate-400 text-center mb-2">演示账号（密码均为 123456）</p>
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <button onclick="quickLogin('admin')" class="p-3 bg-white/10 rounded-lg text-slate-300 hover:bg-white/20 transition-colors text-center">
+                                <i class="fas fa-user-shield mb-1 block text-lg"></i>
+                                <span class="font-medium">管理员</span>
+                                <span class="block text-slate-400 mt-1">全部权限</span>
+                            </button>
+                            <button onclick="quickLogin('user')" class="p-3 bg-white/10 rounded-lg text-slate-300 hover:bg-white/20 transition-colors text-center">
+                                <i class="fas fa-user mb-1 block text-lg"></i>
+                                <span class="font-medium">普通用户</span>
+                                <span class="block text-slate-400 mt-1">仅查看</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-8 text-center text-slate-400 text-xs">
+                <p>© 2026 智仓AI管理系统 v2.0 | AI智能监测技术驱动</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主应用容器 -->
+    <div id="app-container" style="display: none; height: 100vh; overflow: hidden;">
+        
+        <!-- 侧边栏 -->
+        <aside class="w-64 bg-slate-900 text-white flex flex-col shadow-2xl z-20" style="height: 100vh;">
+            <div class="p-6 border-b border-slate-700">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-cyan-400 rounded-lg flex items-center justify-center shadow-lg">
+                        <i class="fas fa-warehouse text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-lg leading-tight">智仓AI</h1>
+                        <p class="text-xs text-slate-400">智能仓储管理系统</p>
+                    </div>
+                </div>
+            </div>
+            
+            <nav class="flex-1 overflow-y-auto py-4">
+                <ul class="space-y-1 px-3" id="sidebar-menu">
+                    <!-- 动态生成 -->
+                </ul>
+            </nav>
+            
+            <div class="p-4 border-t border-slate-700">
+                <div class="bg-slate-800 rounded-xl p-4">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="w-8 h-8 rounded-full bg-gradient-to-r from-blue-400 to-purple-500 flex items-center justify-center">
+                            <i class="fas fa-robot text-xs"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-medium">AI助手</p>
+                            <p class="text-xs text-green-400">● 运行中</p>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-400 mb-2">已处理 <span id="ai-processed">1,284</span> 次预警</p>
+                    <div class="w-full bg-slate-700 rounded-full h-1.5">
+                        <div class="bg-blue-500 h-1.5 rounded-full" style="width: 92%"></div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 flex flex-col overflow-hidden" style="height: 100vh;">
+            
+            <!-- 顶部导航 -->
+            <header class="glass-effect border-b border-slate-200 px-8 py-4 flex items-center justify-between z-10">
+                <div class="flex items-center gap-4">
+                    <h2 id="page-title" class="text-xl font-bold text-slate-800">智能监控中心</h2>
+                    <span class="text-sm text-slate-500" id="current-date"></span>
+                    <span id="role-badge" class="px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded-lg font-medium">管理员</span>
+                </div>
+                
+                <div class="flex items-center gap-4">
+                    <div class="relative">
+                        <input type="text" id="global-search" placeholder="搜索装备、订单、库存..." 
+                            onkeyup="handleGlobalSearch(this.value)"
+                            class="pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-64">
+                        <i class="fas fa-search absolute left-3 top-2.5 text-slate-400"></i>
+                    </div>
+                    
+                    <button class="relative p-2 text-slate-600 hover:bg-slate-100 rounded-lg" onclick="showNotifications()">
+                        <i class="fas fa-bell"></i>
+                        <span class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full animate-pulse"></span>
+                    </button>
+                    
+                    <div class="flex items-center gap-3 pl-4 border-l border-slate-200 relative">
+                        <div class="text-right">
+                            <p class="text-sm font-medium" id="user-name">管理员</p>
+                            <p class="text-xs text-slate-500" id="user-role">仓储主管</p>
+                        </div>
+                        <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white font-bold cursor-pointer hover:ring-2 hover:ring-blue-300 transition-all" onclick="toggleUserMenu()">
+                            <span id="user-avatar">管</span>
+                        </div>
+                        
+                        <div id="user-menu" class="hidden absolute top-12 right-0 w-48 bg-white rounded-xl shadow-xl border border-slate-100 py-2 z-50">
+                            <div class="px-4 py-2 border-b border-slate-100">
+                                <p class="text-sm font-medium" id="menu-user-name">管理员</p>
+                                <p class="text-xs text-slate-500" id="menu-user-role">仓储主管</p>
+                            </div>
+                            <a href="#" onclick="switchTab('settings', null); toggleUserMenu(); return false;" class="block px-4 py-2 text-sm text-slate-600 hover:bg-slate-50">
+                                <i class="fas fa-cog mr-2"></i>个人设置
+                            </a>
+                            <a href="#" onclick="showChangePassword(); return false;" class="block px-4 py-2 text-sm text-slate-600 hover:bg-slate-50">
+                                <i class="fas fa-key mr-2"></i>修改密码
+                            </a>
+                            <div class="border-t border-slate-100 mt-2 pt-2">
+                                <a href="#" onclick="handleLogout(); return false;" class="block px-4 py-2 text-sm text-red-600 hover:bg-red-50">
+                                    <i class="fas fa-sign-out-alt mr-2"></i>退出登录
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- 内容滚动区 -->
+            <div class="flex-1 overflow-y-auto p-8" id="content-area">
+                
+                <!-- 仪表盘 -->
+                <div id="dashboard-view" class="fade-in">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                        <div class="bg-white rounded-2xl p-6 shadow-sm card-hover border border-slate-100 cursor-pointer" onclick="switchTab('inventory', null)">
+                            <div class="flex justify-between items-start mb-4">
+                                <div>
+                                    <p class="text-sm text-slate-500 mb-1">总库存价值</p>
+                                    <h3 class="text-2xl font-bold text-slate-800" id="dash-total-value">¥2,845,600</h3>
+                                </div>
+                                <div class="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center text-blue-600">
+                                    <i class="fas fa-coins"></i>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 text-sm">
+                                <span class="text-green-600 font-medium"><i class="fas fa-arrow-up"></i> 12.5%</span>
+                                <span class="text-slate-400">较上月</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl p-6 shadow-sm card-hover border border-slate-100 cursor-pointer" onclick="switchTab('inventory', null)">
+                            <div class="flex justify-between items-start mb-4">
+                                <div>
+                                    <p class="text-sm text-slate-500 mb-1">在库装备数</p>
+                                    <h3 class="text-2xl font-bold text-slate-800"><span id="dash-total-qty">3,428</span> <span class="text-sm font-normal text-slate-400">件</span></h3>
+                                </div>
+                                <div class="w-10 h-10 bg-purple-50 rounded-lg flex items-center justify-center text-purple-600">
+                                    <i class="fas fa-box"></i>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 text-sm">
+                                <span class="text-green-600 font-medium"><i class="fas fa-arrow-up"></i> 8.2%</span>
+                                <span class="text-slate-400">较上月</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl p-6 shadow-sm card-hover border border-slate-100 cursor-pointer" onclick="switchTab('sales', null)">
+                            <div class="flex justify-between items-start mb-4">
+                                <div>
+                                    <p class="text-sm text-slate-500 mb-1">本月出库</p>
+                                    <h3 class="text-2xl font-bold text-slate-800"><span id="dash-month-out">1,256</span> <span class="text-sm font-normal text-slate-400">单</span></h3>
+                                </div>
+                                <div class="w-10 h-10 bg-orange-50 rounded-lg flex items-center justify-center text-orange-600">
+                                    <i class="fas fa-dolly"></i>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 text-sm">
+                                <span class="text-red-600 font-medium"><i class="fas fa-arrow-down"></i> 3.1%</span>
+                                <span class="text-slate-400">较上月</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl p-6 shadow-sm card-hover border border-slate-100 cursor-pointer" onclick="switchTab('ai-monitor', null)">
+                            <div class="flex justify-between items-start mb-4">
+                                <div>
+                                    <p class="text-sm text-slate-500 mb-1">AI预警处理</p>
+                                    <h3 class="text-2xl font-bold text-slate-800">98.7%</h3>
+                                </div>
+                                <div class="w-10 h-10 bg-green-50 rounded-lg flex items-center justify-center text-green-600">
+                                    <i class="fas fa-shield-alt"></i>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 text-sm">
+                                <span class="text-green-600 font-medium"><i class="fas fa-arrow-up"></i> 2.4%</span>
+                                <span class="text-slate-400">准确率</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                        <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                            <div class="flex justify-between items-center mb-6">
+                                <h3 class="font-bold text-lg">库存趋势分析</h3>
+                                <div class="flex gap-2">
+                                    <button onclick="updateChartPeriod('week')" class="px-3 py-1 text-xs bg-blue-50 text-blue-600 rounded-lg font-medium chart-btn" data-period="week">本周</button>
+                                    <button onclick="updateChartPeriod('month')" class="px-3 py-1 text-xs text-slate-500 hover:bg-slate-50 rounded-lg chart-btn" data-period="month">本月</button>
+                                    <button onclick="updateChartPeriod('year')" class="px-3 py-1 text-xs text-slate-500 hover:bg-slate-50 rounded-lg chart-btn" data-period="year">本年</button>
+                                </div>
+                            </div>
+                            <canvas id="inventoryChart" height="280"></canvas>
+                        </div>
+
+                        <div class="bg-gradient-to-br from-slate-900 to-slate-800 rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
+                            <div class="absolute top-0 right-0 w-32 h-32 bg-blue-500 rounded-full filter blur-3xl opacity-20"></div>
+                            <div class="relative z-10">
+                                <div class="flex items-center gap-2 mb-6">
+                                    <div class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                                    <h3 class="font-bold">AI实时监测状态</h3>
+                                </div>
+                                
+                                <div class="space-y-4">
+                                    <div class="bg-white/10 rounded-xl p-4 backdrop-blur-sm">
+                                        <div class="flex justify-between items-center mb-2">
+                                            <span class="text-sm text-slate-300">温湿度传感器</span>
+                                            <span class="text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded">正常</span>
+                                        </div>
+                                        <div class="flex justify-between text-sm">
+                                            <span id="temp-display">24.5°C / 65%</span>
+                                            <span class="text-slate-400">A1-A3库区</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="bg-white/10 rounded-xl p-4 backdrop-blur-sm">
+                                        <div class="flex justify-between items-center mb-2">
+                                            <span class="text-sm text-slate-300">RFID识别率</span>
+                                            <span class="text-xs bg-blue-500/20 text-blue-400 px-2 py-1 rounded" id="rfid-rate">99.8%</span>
+                                        </div>
+                                        <div class="progress-bar bg-white/20">
+                                            <div class="progress-fill bg-blue-400" id="rfid-bar" style="width: 99.8%"></div>
+                                        </div>
+                                    </div>
+
+                                    <div class="bg-white/10 rounded-xl p-4 backdrop-blur-sm">
+                                        <div class="flex justify-between items-center mb-2">
+                                            <span class="text-sm text-slate-300">AI预测补货</span>
+                                            <span class="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded" id="alert-count">3项预警</span>
+                                        </div>
+                                        <p class="text-xs text-slate-400" id="ai-suggestion">液压叉车、重型货架预计3日内库存不足</p>
+                                    </div>
+                                </div>
+
+                                <button onclick="switchTab('ai-monitor', null)" class="w-full mt-6 bg-blue-600 hover:bg-blue-500 text-white py-2 rounded-xl text-sm font-medium transition-colors">
+                                    查看详细监测报告
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                            <div class="flex justify-between items-center mb-6">
+                                <h3 class="font-bold text-lg">最近出入库记录</h3>
+                                <button onclick="switchTab('inventory', null)" class="text-blue-600 text-sm hover:underline">查看全部</button>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm">
+                                    <thead>
+                                        <tr class="text-left text-slate-500 border-b border-slate-100">
+                                            <th class="pb-3 font-medium">单号</th>
+                                            <th class="pb-3 font-medium">装备名称</th>
+                                            <th class="pb-3 font-medium">类型</th>
+                                            <th class="pb-3 font-medium">数量</th>
+                                            <th class="pb-3 font-medium">状态</th>
+                                            <th class="pb-3 font-medium">时间</th>
+                                            <th class="pb-3 font-medium">操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-50" id="recent-records">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100" id="quick-actions-panel">
+                            <h3 class="font-bold text-lg mb-6">快捷操作</h3>
+                            <div class="space-y-3" id="quick-actions">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 库存管理 -->
+                <div id="inventory-view" class="hidden fade-in">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                        <div class="p-6 border-b border-slate-100 flex flex-wrap justify-between items-center gap-4">
+                            <div class="flex gap-2">
+                                <button onclick="filterInventory('all')" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium inv-filter active" data-filter="all">全部库存</button>
+                                <button onclick="filterInventory('warning')" class="px-4 py-2 text-slate-600 hover:bg-slate-50 rounded-lg text-sm inv-filter" data-filter="warning">低库存预警</button>
+                                <button onclick="filterInventory('danger')" class="px-4 py-2 text-slate-600 hover:bg-slate-50 rounded-lg text-sm inv-filter" data-filter="danger">缺货预警</button>
+                            </div>
+                            <div class="flex gap-2 admin-only">
+                                <button onclick="openModal('in')" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">
+                                    <i class="fas fa-plus mr-2"></i>入库
+                                </button>
+                                <button onclick="exportInventory()" class="px-4 py-2 border border-slate-200 text-slate-600 rounded-lg text-sm hover:bg-slate-50">
+                                    <i class="fas fa-download mr-2"></i>导出
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm">
+                                <thead class="bg-slate-50">
+                                    <tr class="text-left text-slate-500">
+                                        <th class="p-4 font-medium">装备编号</th>
+                                        <th class="pb-3 font-medium">装备名称</th>
+                                        <th class="pb-3 font-medium">类别</th>
+                                        <th class="pb-3 font-medium">规格</th>
+                                        <th class="pb-3 font-medium">库存数量</th>
+                                        <th class="pb-3 font-medium">存放位置</th>
+                                        <th class="pb-3 font-medium">状态</th>
+                                        <th class="pb-3 font-medium">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100" id="inventory-table-body">
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <div class="p-4 border-t border-slate-100 flex justify-between items-center">
+                            <p class="text-sm text-slate-500">显示 <span id="inv-showing">1-8</span> 共 <span id="inv-total">8</span> 条记录</p>
+                            <div class="flex gap-1" id="inv-pagination">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 采购进货 -->
+                <div id="purchase-view" class="hidden fade-in">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 space-y-6">
+                            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                                <div class="flex justify-between items-center mb-6">
+                                    <h3 class="font-bold text-lg">采购订单列表</h3>
+                                    <button onclick="openModal('purchase')" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium admin-only">
+                                        <i class="fas fa-plus mr-2"></i>新建采购单
+                                    </button>
+                                </div>
+                                <div class="space-y-4" id="purchase-list">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-6">
+                            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                                <h3 class="font-bold mb-4">供应商管理</h3>
+                                <div class="space-y-3" id="supplier-list">
+                                </div>
+                                <button onclick="openModal('addSupplier')" class="w-full mt-4 py-2 border border-dashed border-slate-300 text-slate-500 rounded-lg hover:border-blue-500 hover:text-blue-500 transition-colors text-sm admin-only">
+                                    + 添加供应商
+                                </button>
+                            </div>
+
+                            <div class="bg-gradient-to-br from-blue-600 to-blue-700 rounded-2xl p-6 text-white">
+                                <h3 class="font-bold mb-2">AI采购建议</h3>
+                                <p class="text-sm text-blue-100 mb-4">基于历史数据和市场趋势，系统建议：</p>
+                                <div class="space-y-3" id="ai-purchase-suggestions">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 销售出货 -->
+                <div id="sales-view" class="hidden fade-in">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                        <div class="p-6 border-b border-slate-100">
+                            <div class="flex justify-between items-center">
+                                <h3 class="font-bold text-lg">销售订单管理</h3>
+                                <button onclick="openModal('sale')" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium admin-only">
+                                    <i class="fas fa-plus mr-2"></i>新建销售单
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="p-6">
+                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                                <div class="bg-slate-50 rounded-xl p-4 text-center cursor-pointer hover:bg-blue-50 transition-colors" onclick="filterSales('all')">
+                                    <p class="text-2xl font-bold text-slate-800" id="sales-total">156</p>
+                                    <p class="text-xs text-slate-500">本月订单</p>
+                                </div>
+                                <div class="bg-slate-50 rounded-xl p-4 text-center cursor-pointer hover:bg-blue-50 transition-colors" onclick="filterSales('amount')">
+                                    <p class="text-2xl font-bold text-blue-600" id="sales-amount">¥892,400</p>
+                                    <p class="text-xs text-slate-500">本月销售额</p>
+                                </div>
+                                <div class="bg-slate-50 rounded-xl p-4 text-center cursor-pointer hover:bg-blue-50 transition-colors" onclick="filterSales('fulfill')">
+                                    <p class="text-2xl font-bold text-green-600">94.2%</p>
+                                    <p class="text-xs text-slate-500">履约率</p>
+                                </div>
+                                <div class="bg-slate-50 rounded-xl p-4 text-center cursor-pointer hover:bg-blue-50 transition-colors" onclick="filterSales('pending')">
+                                    <p class="text-2xl font-bold text-orange-600" id="sales-pending">23</p>
+                                    <p class="text-xs text-slate-500">待发货</p>
+                                </div>
+                            </div>
+
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm">
+                                    <thead class="bg-slate-50">
+                                        <tr class="text-left text-slate-500">
+                                            <th class="p-4 font-medium">订单编号</th>
+                                            <th class="p-4 font-medium">客户名称</th>
+                                            <th class="p-4 font-medium">装备清单</th>
+                                            <th class="p-4 font-medium">金额</th>
+                                            <th class="p-4 font-medium">状态</th>
+                                            <th class="p-4 font-medium">下单时间</th>
+                                            <th class="p-4 font-medium">操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100" id="sales-table-body">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 装备管理 -->
+                <div id="equipment-view" class="hidden fade-in">
+                    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                        <div class="lg:col-span-1 space-y-6">
+                            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                                <h3 class="font-bold mb-4">装备分类</h3>
+                                <div class="space-y-2" id="equipment-categories">
+                                </div>
+                            </div>
+
+                            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                                <h3 class="font-bold mb-4">维保状态</h3>
+                                <div class="space-y-4">
+                                    <div>
+                                        <div class="flex justify-between text-sm mb-1">
+                                            <span>正常运行</span>
+                                            <span class="text-green-600">85%</span>
+                                        </div>
+                                        <div class="progress-bar">
+                                            <div class="progress-fill bg-green-500" style="width: 85%"></div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="flex justify-between text-sm mb-1">
+                                            <span>维护中</span>
+                                            <span class="text-yellow-600">10%</span>
+                                        </div>
+                                        <div class="progress-bar">
+                                            <div class="progress-fill bg-yellow-500" style="width: 10%"></div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="flex justify-between text-sm mb-1">
+                                            <span>待维修</span>
+                                            <span class="text-red-600">5%</span>
+                                        </div>
+                                        <div class="progress-bar">
+                                            <div class="progress-fill bg-red-500" style="width: 5%"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="lg:col-span-3">
+                            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                                <div class="p-6 border-b border-slate-100 flex justify-between items-center">
+                                    <h3 class="font-bold text-lg">装备台账</h3>
+                                    <div class="flex gap-2">
+                                        <input type="text" placeholder="搜索装备..." onkeyup="searchEquipment(this.value)" class="px-3 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <button onclick="openModal('addEquipment')" class="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm admin-only">
+                                            <i class="fas fa-plus mr-1"></i>新增
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="w-full text-sm">
+                                        <thead class="bg-slate-50">
+                                            <tr class="text-left text-slate-500">
+                                                <th class="p-4 font-medium">资产编号</th>
+                                                <th class="p-4 font-medium">装备名称</th>
+                                                <th class="p-4 font-medium">型号规格</th>
+                                                <th class="p-4 font-medium">购入日期</th>
+                                                <th class="p-4 font-medium">使用状态</th>
+                                                <th class="p-4 font-medium">下次维保</th>
+                                                <th class="p-4 font-medium">操作</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100" id="equipment-table-body">
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AI监测预警 -->
+                <div id="ai-monitor-view" class="hidden fade-in">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 space-y-6">
+                            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                                <div class="flex justify-between items-center mb-6">
+                                    <h3 class="font-bold text-lg flex items-center gap-2">
+                                        <i class="fas fa-brain text-blue-600"></i>
+                                        AI智能监测看板
+                                    </h3>
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                                        <span class="text-sm text-slate-500">实时监测中</span>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                                    <div class="border border-slate-200 rounded-xl p-4 relative overflow-hidden">
+                                        <div class="scan-line"></div>
+                                        <div class="flex justify-between items-center mb-3">
+                                            <span class="font-medium">温湿度监测</span>
+                                            <span class="status-badge status-normal">正常</span>
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-4">
+                                            <div class="text-center">
+                                                <p class="text-3xl font-bold text-slate-800" id="monitor-temp">24.5°</p>
+                                                <p class="text-xs text-slate-500">温度</p>
+                                            </div>
+                                            <div class="text-center">
+                                                <p class="text-3xl font-bold text-slate-800" id="monitor-humidity">65%</p>
+                                                <p class="text-xs text-slate-500">湿度</p>
+                                            </div>
+                                        </div>
+                                        <p class="text-xs text-slate-400 mt-2">监测点位: A1-A3库区 | 更新: 实时</p>
+                                    </div>
+
+                                    <div class="border border-slate-200 rounded-xl p-4">
+                                        <div class="flex justify-between items-center mb-3">
+                                            <span class="font-medium">RFID识别状态</span>
+                                            <span class="status-badge status-ai">AI优化中</span>
+                                        </div>
+                                        <div class="flex items-center justify-between mb-2">
+                                            <span class="text-sm text-slate-600">今日识别次数</span>
+                                            <span class="font-bold" id="rfid-count">12,458</span>
+                                        </div>
+                                        <div class="flex items-center justify-between mb-2">
+                                            <span class="text-sm text-slate-600">识别成功率</span>
+                                            <span class="font-bold text-green-600" id="rfid-success">99.92%</span>
+                                        </div>
+                                        <div class="progress-bar mt-2">
+                                            <div class="progress-fill bg-blue-500" id="rfid-progress" style="width: 99.92%"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-3" id="ai-logs">
+                                    <h4 class="font-medium text-slate-700 mb-2">实时预警日志</h4>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-6">
+                            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                                <h3 class="font-bold mb-4">监测设备状态</h3>
+                                <div class="space-y-4" id="monitor-devices">
+                                </div>
+                            </div>
+
+                            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                                <h3 class="font-bold mb-4">AI模型性能</h3>
+                                <div class="space-y-4">
+                                    <div>
+                                        <div class="flex justify-between text-sm mb-1">
+                                            <span>图像识别准确率</span>
+                                            <span class="font-bold">98.7%</span>
+                                        </div>
+                                        <div class="progress-bar">
+                                            <div class="progress-fill bg-blue-500" style="width: 98.7%"></div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="flex justify-between text-sm mb-1">
+                                            <span>库存预测准确率</span>
+                                            <span class="font-bold">94.3%</span>
+                                        </div>
+                                        <div class="progress-bar">
+                                            <div class="progress-fill bg-purple-500" style="width: 94.3%"></div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="flex justify-between text-sm mb-1">
+                                            <span>异常检测召回率</span>
+                                            <span class="font-bold">96.8%</span>
+                                        </div>
+                                        <div class="progress-bar">
+                                            <div class="progress-fill bg-green-500" style="width: 96.8%"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 数据报表 -->
+                <div id="reports-view" class="hidden fade-in">
+                    <div class="mb-6 flex justify-between items-center">
+                        <h3 class="font-bold text-lg">数据报表中心</h3>
+                        <div class="flex gap-2 admin-only">
+                            <button onclick="exportReport('excel')" class="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-medium">
+                                <i class="fas fa-file-excel mr-2"></i>导出Excel
+                            </button>
+                            <button onclick="exportReport('pdf')" class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium">
+                                <i class="fas fa-file-pdf mr-2"></i>导出PDF
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                            <h3 class="font-bold text-lg mb-4">月度出入库统计</h3>
+                            <canvas id="monthlyChart" height="250"></canvas>
+                        </div>
+                        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                            <h3 class="font-bold text-lg mb-4">装备类别占比</h3>
+                            <canvas id="categoryChart" height="250"></canvas>
+                        </div>
+                        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                            <h3 class="font-bold text-lg mb-4">库存周转率趋势</h3>
+                            <canvas id="turnoverChart" height="250"></canvas>
+                        </div>
+                        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                            <h3 class="font-bold text-lg mb-4">AI预警处理统计</h3>
+                            <canvas id="aiChart" height="250"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 系统设置 -->
+                <div id="settings-view" class="hidden fade-in">
+                    <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                        <div class="p-6 border-b border-slate-100">
+                            <h3 class="font-bold text-lg">系统设置</h3>
+                        </div>
+                        <div class="p-6 space-y-6" id="settings-content">
+                            <!-- 动态生成 -->
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- 模态框 -->
+    <div id="modal" class="fixed inset-0 modal-overlay hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div class="p-6 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white rounded-t-2xl">
+                <h3 id="modal-title" class="font-bold text-lg">入库登记</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="p-6" id="modal-content">
+            </div>
+            <div class="p-6 border-t border-slate-100 flex justify-end gap-3 sticky bottom-0 bg-white rounded-b-2xl">
+                <button onclick="closeModal()" class="px-4 py-2 border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50">取消</button>
+                <button onclick="submitForm()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 admin-only-btn">确认提交</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 通知 -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 space-y-2"></div>
+
+    <script>
+        // ==================== 数据存储 ====================
+        let appData = {
+            currentUser: null,
+            inventory: [
+                { code: 'EQ-001', name: '电动液压叉车', category: '搬运设备', spec: '3吨/4米', qty: 12, location: 'A1-01', status: 'normal', lastIn: '2026-06-08', lastOut: '2026-06-05' },
+                { code: 'EQ-002', name: '重型仓储货架', category: '存储设备', spec: '2000kg/层', qty: 45, location: 'B2-03', status: 'normal', lastIn: '2026-06-01', lastOut: '2026-06-10' },
+                { code: 'EQ-003', name: '智能分拣机器人', category: '分拣设备', spec: 'AGV-1000', qty: 3, location: 'C1-02', status: 'warning', lastIn: '2026-05-20', lastOut: '2026-06-09' },
+                { code: 'EQ-004', name: '条码扫描枪', category: '信息化设备', spec: '无线/二维', qty: 28, location: 'A2-05', status: 'normal', lastIn: '2026-06-05', lastOut: '2026-06-10' },
+                { code: 'EQ-005', name: '液压搬运车', category: '搬运设备', spec: '2.5吨', qty: 8, location: 'A1-03', status: 'normal', lastIn: '2026-06-03', lastOut: '2026-06-07' },
+                { code: 'EQ-006', name: '缠绕包装机', category: '包装设备', spec: '自动/预拉伸', qty: 2, location: 'D1-01', status: 'danger', lastIn: '2026-05-15', lastOut: '2026-05-28' },
+                { code: 'EQ-007', name: '电子标签拣货系统', category: '信息化设备', spec: 'DPS-200', qty: 156, location: 'C2-01', status: 'normal', lastIn: '2026-06-02', lastOut: '2026-06-06' },
+                { code: 'EQ-008', name: '堆高车', category: '搬运设备', spec: '1.5吨/3米', qty: 6, location: 'A1-02', status: 'normal', lastIn: '2026-06-04', lastOut: '2026-06-08' },
+            ],
+            records: [
+                { id: 'IN-2026061001', name: '电动液压叉车', type: 'in', qty: 5, status: 'AI已核验', time: '10分钟前', timeRaw: new Date(Date.now() - 600000) },
+                { id: 'OUT-2026061003', name: '重型仓储货架', type: 'out', qty: 12, status: '已完成', time: '1小时前', timeRaw: new Date(Date.now() - 3600000) },
+                { id: 'IN-2026061002', name: '智能分拣机器人', type: 'in', qty: 2, status: '待质检', time: '2小时前', timeRaw: new Date(Date.now() - 7200000) },
+                { id: 'OUT-2026061001', name: '条码扫描枪', type: 'out', qty: 30, status: '已发货', time: '3小时前', timeRaw: new Date(Date.now() - 10800000) },
+                { id: 'IN-2026060901', name: '液压搬运车', type: 'in', qty: 10, status: '已入库', time: '昨天', timeRaw: new Date(Date.now() - 86400000) },
+            ],
+            purchaseOrders: [
+                { id: 'PO-2026061001', supplier: '安徽合力', items: '电动叉车 x5', amount: 425000, status: '待审核', date: '2026-06-10' },
+                { id: 'PO-2026060902', supplier: '杭叉集团', items: '堆高车 x3', amount: 86400, status: '已确认', date: '2026-06-09' },
+                { id: 'PO-2026060803', supplier: '诺力智能', items: '搬运车 x10', amount: 45000, status: '已到货', date: '2026-06-08' },
+                { id: 'PO-2026060704', supplier: '中科微至', items: '分拣机器人 x2', amount: 320000, status: '已入库', date: '2026-06-07' },
+            ],
+            salesOrders: [
+                { id: 'SO-2026061005', customer: '京东物流', items: '电动叉车 x5, 货架 x10', amount: 245000, status: '待发货', date: '2026-06-10' },
+                { id: 'SO-2026061004', customer: '顺丰供应链', items: '分拣机器人 x2', amount: 180000, status: '已发货', date: '2026-06-09' },
+                { id: 'SO-2026061003', customer: '德邦物流', items: '条码枪 x50, 托盘 x200', amount: 45600, status: '已完成', date: '2026-06-08' },
+                { id: 'SO-2026060902', customer: '中通快递', items: '液压车 x8', amount: 32000, status: '已完成', date: '2026-06-09' },
+                { id: 'SO-2026060901', customer: '韵达速递', items: '货架 x20', amount: 86000, status: '已发货', date: '2026-06-09' },
+            ],
+            suppliers: [
+                { name: '安徽合力叉车', years: 3, rating: 98, initial: 'A', color: 'blue' },
+                { name: '杭叉集团', years: 2, rating: 96, initial: 'H', color: 'green' },
+                { name: '诺力智能装备', years: 1, rating: 99, initial: 'N', color: 'purple' },
+                { name: '中科微至', years: 2, rating: 97, initial: 'Z', color: 'orange' },
+            ],
+            equipment: [
+                { code: 'EQ-2023-001', name: '电动叉车', spec: 'CPD30-AC4', date: '2023-03-15', status: 'normal', nextMaint: '2026-09-15' },
+                { code: 'EQ-2023-045', name: '堆高车', spec: 'CDD10-970', date: '2023-06-20', status: 'warning', nextMaint: '2026-06-20' },
+                { code: 'EQ-2024-012', name: 'AGV搬运机器人', spec: 'AGV-1000', date: '2024-01-10', status: 'normal', nextMaint: '2026-07-10' },
+                { code: 'EQ-2024-028', name: '智能分拣线', spec: 'SORT-500', date: '2024-03-22', status: 'normal', nextMaint: '2026-08-22' },
+                { code: 'EQ-2023-089', name: '重型货架组', spec: 'RACK-2000', date: '2023-09-10', status: 'normal', nextMaint: '2026-09-10' },
+            ],
+            aiLogs: [
+                { type: 'warning', title: 'AI系统检测到异常', content: 'C2库区温度异常升高至 28.3°C，建议检查空调系统。已自动通知维保人员。', time: '10:23:45', icon: 'robot', color: 'blue' },
+                { type: 'alert', title: '库存预警：安全库存不足', content: '液压叉车 (CPD30) 当前库存 3 台，低于安全库存 5 台。建议触发采购流程。', time: '09:15:22', icon: 'exclamation', color: 'yellow', actions: true },
+                { type: 'success', title: 'AI自动处理完成', content: '入库单 IN-2026061001 已完成自动质检，全部 5 台电动叉车通过外观识别检测，无破损。', time: '08:45:10', icon: 'check', color: 'green' },
+            ],
+            monitorDevices: [
+                { name: '摄像头组 A', count: '12 路通道', status: 'normal', icon: 'video' },
+                { name: 'RFID读写器', count: '8 台设备', status: 'normal', icon: 'wifi' },
+                { name: '温湿度传感器', count: '24 个点位', status: 'warning', icon: 'thermometer-half' },
+                { name: '智能地磅', count: '4 台', status: 'normal', icon: 'weight' },
+            ],
+            users: {
+                'admin': { name: '管理员', role: '仓储主管', avatar: '管', type: 'admin', permissions: ['all'] },
+                'user': { name: '普通用户', role: '查看员', avatar: '用', type: 'user', permissions: ['view'] }
+            },
+            settings: {
+                autoAlert: true,
+                autoQC: true,
+                smartBuy: true,
+                safeDays: 7,
+                tempLimit: 28,
+                humidityLimit: 80,
+                staleDays: 90
+            }
+        };
+
+        let currentModalType = '';
+        let inventoryChartInstance = null;
+        let reportCharts = {};
+        let isAdmin = false;
+
+        // ==================== 登录功能 ====================
+        function handleLogin() {
+            const username = document.getElementById('login-username').value;
+            const password = document.getElementById('login-password').value;
+            
+            if (!username || !password) {
+                showToast('请输入用户名和密码', 'error');
+                return;
+            }
+            
+            if (appData.users[username] && password === '123456') {
+                appData.currentUser = { username, ...appData.users[username] };
+                isAdmin = appData.currentUser.type === 'admin';
+                
+                showToast(`欢迎回来，${appData.currentUser.name}！${isAdmin ? '【管理员模式】' : '【只读模式】'}`, isAdmin ? 'success' : 'info');
+                
+                document.getElementById('login-page').style.display = 'none';
+                document.getElementById('app-container').style.display = 'flex';
+                
+                updateUserInfo();
+                applyPermissions();
+                initApp();
+            } else {
+                showToast('用户名或密码错误', 'error');
+            }
+        }
+
+        function quickLogin(role) {
+            document.getElementById('login-username').value = role;
+            document.getElementById('login-password').value = '123456';
+            handleLogin();
+        }
+
+        function handleLogout() {
+            appData.currentUser = null;
+            isAdmin = false;
+            document.getElementById('app-container').style.display = 'none';
+            document.getElementById('login-page').style.display = 'flex';
+            showToast('已安全退出系统', 'info');
+        }
+
+        function updateUserInfo() {
+            if (!appData.currentUser) return;
+            document.getElementById('user-name').textContent = appData.currentUser.name;
+            document.getElementById('user-role').textContent = appData.currentUser.role;
+            document.getElementById('user-avatar').textContent = appData.currentUser.avatar;
+            document.getElementById('menu-user-name').textContent = appData.currentUser.name;
+            document.getElementById('menu-user-role').textContent = appData.currentUser.role;
+            document.getElementById('role-badge').textContent = isAdmin ? '管理员' : '普通用户';
+            document.getElementById('role-badge').className = isAdmin ? 'px-2 py-1 bg-blue-100 text-blue-700 text-xs rounded-lg font-medium' : 'px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded-lg font-medium';
+        }
+
+        // ==================== 权限控制 ====================
+        function applyPermissions() {
+            // 管理员：显示所有功能
+            // 普通用户：隐藏操作按钮，禁用编辑功能
+            
+            const adminOnlyElements = document.querySelectorAll('.admin-only');
+            const adminOnlyBtns = document.querySelectorAll('.admin-only-btn');
+            
+            if (isAdmin) {
+                adminOnlyElements.forEach(el => el.style.display = '');
+                adminOnlyBtns.forEach(el => el.style.display = '');
+            } else {
+                adminOnlyElements.forEach(el => el.style.display = 'none');
+                adminOnlyBtns.forEach(el => el.style.display = 'none');
+            }
+            
+            // 渲染侧边栏（普通用户隐藏部分菜单）
+            renderSidebar();
+            
+            // 快捷操作
+            renderQuickActions();
+            
+            // 设置页面
+            renderSettings();
+        }
+
+        function renderSidebar() {
+            const menuItems = [
+                { id: 'dashboard', icon: 'chart-line', label: '智能监控中心', alert: 3, user: true },
+                { id: 'inventory', icon: 'boxes', label: '库存管理', alert: 0, user: true },
+                { id: 'purchase', icon: 'shopping-cart', label: '采购进货', alert: 0, user: false },
+                { id: 'sales', icon: 'cash-register', label: '销售出货', alert: 0, user: false },
+                { id: 'equipment', icon: 'tools', label: '装备管理', alert: 0, user: true },
+                { id: 'ai-monitor', icon: 'brain', label: 'AI监测预警', alert: 0, user: true },
+                { id: 'reports', icon: 'file-alt', label: '数据报表', alert: 0, user: true },
+                { id: 'settings', icon: 'cog', label: '系统设置', alert: 0, user: false },
+            ];
+            
+            const sidebar = document.getElementById('sidebar-menu');
+            sidebar.innerHTML = menuItems.map((item, index) => {
+                if (!isAdmin && !item.user) return '';
+                const isActive = index === 0 ? 'active' : '';
+                const alertBadge = item.alert > 0 ? `<span class="ml-auto bg-red-500 text-white text-xs px-2 py-0.5 rounded-full">${item.alert}</span>` : '';
+                const pulse = item.id === 'ai-monitor' ? '<span class="ml-auto bg-green-500 w-2 h-2 rounded-full pulse-ring"></span>' : '';
+                
+                return `
+                    <li>
+                        <a href="#" onclick="switchTab('${item.id}', this); return false;" class="sidebar-item ${isActive} flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium ${index === 0 ? '' : 'text-slate-300'}">
+                            <i class="fas fa-${item.icon} w-5"></i>
+                            <span>${item.label}</span>
+                            ${alertBadge}
+                            ${pulse}
+                        </a>
+                    </li>
+                `;
+            }).join('');
+        }
+
+        function renderQuickActions() {
+            const container = document.getElementById('quick-actions');
+            
+            if (isAdmin) {
+                container.innerHTML = `
+                    <button onclick="openModal('in')" class="w-full flex items-center gap-3 p-4 bg-blue-50 hover:bg-blue-100 rounded-xl transition-colors text-left group">
+                        <div class="w-10 h-10 bg-blue-500 text-white rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <i class="fas fa-plus"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium text-slate-800">入库登记</p>
+                            <p class="text-xs text-slate-500">新增采购入库</p>
+                        </div>
+                        <i class="fas fa-chevron-right ml-auto text-slate-400"></i>
+                    </button>
+
+                    <button onclick="openModal('out')" class="w-full flex items-center gap-3 p-4 bg-orange-50 hover:bg-orange-100 rounded-xl transition-colors text-left group">
+                        <div class="w-10 h-10 bg-orange-500 text-white rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <i class="fas fa-minus"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium text-slate-800">出库登记</p>
+                            <p class="text-xs text-slate-500">销售出库记录</p>
+                        </div>
+                        <i class="fas fa-chevron-right ml-auto text-slate-400"></i>
+                    </button>
+
+                    <button onclick="switchTab('ai-monitor', null)" class="w-full flex items-center gap-3 p-4 bg-purple-50 hover:bg-purple-100 rounded-xl transition-colors text-left group">
+                        <div class="w-10 h-10 bg-purple-500 text-white rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium text-slate-800">异常处理</p>
+                            <p class="text-xs text-slate-500">AI识别异常项</p>
+                        </div>
+                        <span class="ml-auto bg-red-500 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full">3</span>
+                    </button>
+
+                    <button onclick="switchTab('reports', null)" class="w-full flex items-center gap-3 p-4 bg-green-50 hover:bg-green-100 rounded-xl transition-colors text-left group">
+                        <div class="w-10 h-10 bg-green-500 text-white rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <i class="fas fa-file-export"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium text-slate-800">生成报表</p>
+                            <p class="text-xs text-slate-500">导出月度统计</p>
+                        </div>
+                        <i class="fas fa-chevron-right ml-auto text-slate-400"></i>
+                    </button>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div class="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                        <div class="flex items-center gap-3 mb-2">
+                            <div class="w-10 h-10 bg-slate-200 text-slate-500 rounded-lg flex items-center justify-center">
+                                <i class="fas fa-lock"></i>
+                            </div>
+                            <div>
+                                <p class="font-medium text-slate-600">操作受限</p>
+                                <p class="text-xs text-slate-400">您当前为只读权限</p>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-2">请联系管理员申请操作权限</p>
+                    </div>
+
+                    <button onclick="switchTab('reports', null)" class="w-full flex items-center gap-3 p-4 bg-green-50 hover:bg-green-100 rounded-xl transition-colors text-left group">
+                        <div class="w-10 h-10 bg-green-500 text-white rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <i class="fas fa-file-export"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium text-slate-800">查看报表</p>
+                            <p class="text-xs text-slate-500">浏览数据报表</p>
+                        </div>
+                        <i class="fas fa-chevron-right ml-auto text-slate-400"></i>
+                    </button>
+
+                    <button onclick="switchTab('ai-monitor', null)" class="w-full flex items-center gap-3 p-4 bg-purple-50 hover:bg-purple-100 rounded-xl transition-colors text-left group">
+                        <div class="w-10 h-10 bg-purple-500 text-white rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
+                            <i class="fas fa-brain"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium text-slate-800">AI监测</p>
+                            <p class="text-xs text-slate-500">查看实时监测</p>
+                        </div>
+                        <i class="fas fa-chevron-right ml-auto text-slate-400"></i>
+                    </button>
+                `;
+            }
+        }
+
+        function renderSettings() {
+            const container = document.getElementById('settings-content');
+            
+            if (isAdmin) {
+                container.innerHTML = `
+                    <div>
+                        <h4 class="font-medium mb-4">AI监测配置</h4>
+                        <div class="space-y-4">
+                            <div class="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                                <div>
+                                    <p class="font-medium">自动库存预警</p>
+                                    <p class="text-sm text-slate-500">当库存低于安全线时自动通知</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="setting-auto-alert" checked class="sr-only peer" onchange="toggleSetting('auto-alert')">
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                </label>
+                            </div>
+                            <div class="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                                <div>
+                                    <p class="font-medium">AI自动质检</p>
+                                    <p class="text-sm text-slate-500">入库时自动进行图像识别质检</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="setting-auto-qc" checked class="sr-only peer" onchange="toggleSetting('auto-qc')">
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                </label>
+                            </div>
+                            <div class="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                                <div>
+                                    <p class="font-medium">智能补货建议</p>
+                                    <p class="text-sm text-slate-500">基于历史数据生成采购建议</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="setting-smart-buy" checked class="sr-only peer" onchange="toggleSetting('smart-buy')">
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-slate-100 pt-6">
+                        <h4 class="font-medium mb-4">预警阈值设置</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm text-slate-600 mb-2">安全库存天数</label>
+                                <input type="number" id="setting-safe-days" value="7" onchange="updateThreshold('safe-days', this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-600 mb-2">温度预警上限 (°C)</label>
+                                <input type="number" id="setting-temp-limit" value="28" onchange="updateThreshold('temp-limit', this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-600 mb-2">湿度预警上限 (%)</label>
+                                <input type="number" id="setting-humidity-limit" value="80" onchange="updateThreshold('humidity-limit', this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-600 mb-2">呆滞品判定天数</label>
+                                <input type="number" id="setting-stale-days" value="90" onchange="updateThreshold('stale-days', this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-slate-100 pt-6 flex justify-end gap-3">
+                        <button onclick="resetSettings()" class="px-4 py-2 border border-slate-200 text-slate-600 rounded-lg hover:bg-slate-50">重置</button>
+                        <button onclick="saveSettings()" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">保存设置</button>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div class="text-center py-12">
+                        <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i class="fas fa-lock text-2xl text-slate-400"></i>
+                        </div>
+                        <h4 class="text-lg font-medium text-slate-600 mb-2">权限不足</h4>
+                        <p class="text-sm text-slate-400 mb-4">普通用户无法修改系统设置</p>
+                        <div class="bg-slate-50 rounded-xl p-4 max-w-md mx-auto text-left">
+                            <p class="text-sm text-slate-600 mb-2"><i class="fas fa-info-circle text-blue-500 mr-2"></i>当前可见设置项：</p>
+                            <ul class="text-xs text-slate-500 space-y-1 ml-6">
+                                <li>• 自动库存预警: <span class="text-green-600">已开启</span></li>
+                                <li>• AI自动质检: <span class="text-green-600">已开启</span></li>
+                                <li>• 智能补货建议: <span class="text-green-600">已开启</span></li>
+                                <li>• 安全库存天数: <span class="text-blue-600">7 天</span></li>
+                            </ul>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // ==================== 初始化应用 ====================
+        function initApp() {
+            updateDate();
+            renderInventoryTable();
+            renderRecentRecords();
+            renderPurchaseList();
+            renderSuppliers();
+            renderSalesTable();
+            renderEquipmentTable();
+            renderEquipmentCategories();
+            renderAILogs();
+            renderMonitorDevices();
+            updateDashboardStats();
+            initCharts();
+            
+            setInterval(simulateRealTimeUpdates, 30000);
+        }
+
+        function updateDate() {
+            const now = new Date();
+            const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+            document.getElementById('current-date').textContent = now.toLocaleDateString('zh-CN', options);
+        }
+
+        // ==================== 实时模拟 ====================
+        function simulateRealTimeUpdates() {
+            const temp = (23 + Math.random() * 5).toFixed(1);
+            const humidity = (60 + Math.random() * 15).toFixed(0);
+            document.getElementById('temp-display').textContent = `${temp}°C / ${humidity}%`;
+            document.getElementById('monitor-temp').textContent = `${temp}°`;
+            document.getElementById('monitor-humidity').textContent = `${humidity}%`;
+            
+            const rfidRate = (99.5 + Math.random() * 0.5).toFixed(2);
+            document.getElementById('rfid-rate').textContent = `${rfidRate}%`;
+            document.getElementById('rfid-success').textContent = `${rfidRate}%`;
+            document.getElementById('rfid-bar').style.width = `${rfidRate}%`;
+            document.getElementById('rfid-progress').style.width = `${rfidRate}%`;
+            
+            const currentCount = parseInt(document.getElementById('rfid-count').textContent.replace(',', ''));
+            document.getElementById('rfid-count').textContent = (currentCount + Math.floor(Math.random() * 50)).toLocaleString();
+        }
+
+        // ==================== 标签切换 ====================
+        function switchTab(tabName, element) {
+            const views = ['dashboard', 'inventory', 'purchase', 'sales', 'equipment', 'ai-monitor', 'reports', 'settings'];
+            views.forEach(v => {
+                document.getElementById(v + '-view').classList.add('hidden');
+            });
+            
+            document.getElementById(tabName + '-view').classList.remove('hidden');
+            
+            document.querySelectorAll('.sidebar-item').forEach(item => {
+                item.classList.remove('active');
+                item.classList.add('text-slate-300');
+            });
+            
+            if (element) {
+                element.classList.add('active');
+                element.classList.remove('text-slate-300');
+            }
+            
+            const titles = {
+                'dashboard': '智能监控中心',
+                'inventory': '库存管理',
+                'purchase': '采购进货',
+                'sales': '销售出货',
+                'equipment': '装备管理',
+                'ai-monitor': 'AI监测预警',
+                'reports': '数据报表',
+                'settings': '系统设置'
+            };
+            document.getElementById('page-title').textContent = titles[tabName];
+            
+            if (tabName === 'reports') {
+                setTimeout(initReportCharts, 100);
+            }
+            
+            return false;
+        }
+
+        // ==================== 渲染功能 ====================
+        function renderInventoryTable(filter = 'all') {
+            const tbody = document.getElementById('inventory-table-body');
+            let data = appData.inventory;
+            
+            if (filter === 'warning') {
+                data = data.filter(item => item.status === 'warning');
+            } else if (filter === 'danger') {
+                data = data.filter(item => item.status === 'danger');
+            }
+            
+            tbody.innerHTML = data.map(item => `
+                <tr class="table-row">
+                    <td class="p-4 font-mono text-slate-600">${item.code}</td>
+                    <td class="p-4 font-medium">${item.name}</td>
+                    <td class="p-4">${item.category}</td>
+                    <td class="p-4 text-slate-500">${item.spec}</td>
+                    <td class="p-4 font-bold ${item.qty < 5 ? 'text-red-600' : ''}">${item.qty}</td>
+                    <td class="p-4 text-slate-500">${item.location}</td>
+                    <td class="p-4">
+                        <span class="status-badge ${item.status === 'normal' ? 'status-normal' : item.status === 'warning' ? 'status-warning' : 'status-danger'}">
+                            ${item.status === 'normal' ? '正常' : item.status === 'warning' ? '低库存' : '缺货'}
+                        </span>
+                    </td>
+                    <td class="p-4">
+                        ${isAdmin ? `
+                            <button onclick="editInventory('${item.code}')" class="text-blue-600 hover:text-blue-800 text-sm mr-3">编辑</button>
+                        ` : ''}
+                        <button onclick="viewInventoryDetail('${item.code}')" class="text-slate-400 hover:text-slate-600 text-sm">详情</button>
+                    </td>
+                </tr>
+            `).join('');
+            
+            document.getElementById('inv-showing').textContent = `1-${data.length}`;
+            document.getElementById('inv-total').textContent = data.length;
+        }
+
+        function filterInventory(type) {
+            document.querySelectorAll('.inv-filter').forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white');
+                btn.classList.add('text-slate-600');
+            });
+            event.target.classList.add('bg-blue-600', 'text-white');
+            event.target.classList.remove('text-slate-600');
+            renderInventoryTable(type);
+        }
+
+        function renderRecentRecords() {
+            const tbody = document.getElementById('recent-records');
+            tbody.innerHTML = appData.records.map(record => `
+                <tr class="table-row">
+                    <td class="py-3 font-mono text-slate-600">${record.id}</td>
+                    <td class="py-3 font-medium">${record.name}</td>
+                    <td class="py-3"><span class="status-badge ${record.type === 'in' ? 'status-normal' : 'status-warning'}">${record.type === 'in' ? '入库' : '出库'}</span></td>
+                    <td class="py-3">${record.qty}${record.name.includes('枪') ? '把' : record.name.includes('架') ? '组' : '台'}</td>
+                    <td class="py-3"><span class="status-badge ${record.status === 'AI已核验' ? 'status-ai' : record.status === '已完成' || record.status === '已发货' ? 'status-normal' : 'status-warning'}">${record.status}</span></td>
+                    <td class="py-3 text-slate-500">${record.time}</td>
+                    <td class="py-3">
+                        <button onclick="viewRecord('${record.id}')" class="text-blue-600 hover:text-blue-800 text-sm">查看</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderPurchaseList() {
+            const container = document.getElementById('purchase-list');
+            container.innerHTML = appData.purchaseOrders.map(order => `
+                <div class="flex items-center justify-between p-4 border border-slate-200 rounded-xl hover:shadow-md transition-shadow">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 bg-blue-50 rounded-lg flex items-center justify-center text-blue-600">
+                            <i class="fas fa-file-invoice"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium">${order.id}</p>
+                            <p class="text-sm text-slate-500">${order.supplier} | ${order.items}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="font-bold text-lg">¥${order.amount.toLocaleString()}</p>
+                        <span class="status-badge ${order.status === '已入库' ? 'status-normal' : order.status === '已确认' ? 'status-ai' : 'status-warning'}">${order.status}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderSuppliers() {
+            const container = document.getElementById('supplier-list');
+            container.innerHTML = appData.suppliers.map(supplier => `
+                <div class="flex items-center gap-3 p-3 hover:bg-slate-50 rounded-lg cursor-pointer group">
+                    <div class="w-10 h-10 bg-${supplier.color}-100 rounded-full flex items-center justify-center text-${supplier.color}-600 font-bold">${supplier.initial}</div>
+                    <div class="flex-1">
+                        <p class="font-medium">${supplier.name}</p>
+                        <p class="text-xs text-slate-500">合作 ${supplier.years} 年 | 好评率 ${supplier.rating}%</p>
+                    </div>
+                    ${isAdmin ? `
+                        <button onclick="deleteSupplier('${supplier.name}')" class="opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-600 transition-opacity">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        function renderSalesTable() {
+            const tbody = document.getElementById('sales-table-body');
+            tbody.innerHTML = appData.salesOrders.map(order => `
+                <tr class="table-row">
+                    <td class="p-4 font-mono">${order.id}</td>
+                    <td class="p-4 font-medium">${order.customer}</td>
+                    <td class="p-4">${order.items}</td>
+                    <td class="p-4 font-bold">¥${order.amount.toLocaleString()}</td>
+                    <td class="p-4"><span class="status-badge ${order.status === '已完成' ? 'status-normal' : order.status === '已发货' ? 'status-ai' : 'status-warning'}">${order.status}</span></td>
+                    <td class="p-4 text-slate-500">${order.date}</td>
+                    <td class="p-4">
+                        ${isAdmin ? `
+                            <button onclick="processSale('${order.id}')" class="text-blue-600 hover:text-blue-800 text-sm mr-2">${order.status === '待发货' ? '发货' : '查看'}</button>
+                            ${order.status === '待发货' ? `<button onclick="cancelSale('${order.id}')" class="text-red-400 hover:text-red-600 text-sm">取消</button>` : ''}
+                        ` : `
+                            <button onclick="viewSaleDetail('${order.id}')" class="text-slate-400 hover:text-slate-600 text-sm">查看</button>
+                        `}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderEquipmentTable() {
+            const tbody = document.getElementById('equipment-table-body');
+            tbody.innerHTML = appData.equipment.map(item => `
+                <tr class="table-row">
+                    <td class="p-4 font-mono">${item.code}</td>
+                    <td class="p-4 font-medium">${item.name}</td>
+                    <td class="p-4">${item.spec}</td>
+                    <td class="p-4">${item.date}</td>
+                    <td class="p-4"><span class="status-badge ${item.status === 'normal' ? 'status-normal' : 'status-warning'}">${item.status === 'normal' ? '使用中' : '维护中'}</span></td>
+                    <td class="p-4 ${item.status === 'warning' ? 'text-yellow-600 font-bold' : ''}">${item.nextMaint}</td>
+                    <td class="p-4">
+                        ${isAdmin ? `
+                            <button onclick="maintainEquipment('${item.code}')" class="text-blue-600 hover:text-blue-800 text-sm mr-2">维保</button>
+                        ` : ''}
+                        <button onclick="viewEquipmentDetail('${item.code}')" class="text-slate-400 hover:text-slate-600 text-sm">详情</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderEquipmentCategories() {
+            const categories = [
+                { name: '搬运设备', count: 42, active: true },
+                { name: '存储设备', count: 128, active: false },
+                { name: '分拣设备', count: 15, active: false },
+                { name: '包装设备', count: 36, active: false },
+                { name: '信息化设备', count: 89, active: false },
+            ];
+            
+            document.getElementById('equipment-categories').innerHTML = categories.map(cat => `
+                <div class="flex justify-between items-center p-3 ${cat.active ? 'bg-blue-50 text-blue-700' : 'hover:bg-slate-50'} rounded-lg cursor-pointer text-slate-600" onclick="filterEquipmentCategory('${cat.name}')">
+                    <span class="font-medium">${cat.name}</span>
+                    <span class="text-sm">${cat.count}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderAILogs() {
+            const container = document.getElementById('ai-logs');
+            const logsHtml = appData.aiLogs.map(log => `
+                <div class="ai-chat-bubble rounded-lg p-4 ${log.color === 'yellow' ? 'border-l-yellow-500' : log.color === 'green' ? 'border-l-green-500' : ''}">
+                    <div class="flex items-start gap-3">
+                        <div class="w-8 h-8 bg-${log.color}-100 rounded-full flex items-center justify-center text-${log.color}-600 flex-shrink-0">
+                            <i class="fas fa-${log.icon} text-xs"></i>
+                        </div>
+                        <div class="flex-1">
+                            <p class="text-sm font-medium text-slate-800">${log.title}</p>
+                            <p class="text-xs text-slate-600 mt-1">${log.content}</p>
+                            ${log.actions && isAdmin ? `
+                                <div class="flex gap-2 mt-2">
+                                    <button onclick="autoRestock()" class="px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700">一键补货</button>
+                                    <button onclick="ignoreAlert()" class="px-3 py-1 border border-slate-300 text-slate-600 text-xs rounded hover:bg-slate-50">忽略</button>
+                                </div>
+                            ` : ''}
+                            <p class="text-xs text-slate-400 mt-2">${log.time}</p>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = '<h4 class="font-medium text-slate-700 mb-2">实时预警日志</h4>' + logsHtml;
+        }
+
+        function renderMonitorDevices() {
+            document.getElementById('monitor-devices').innerHTML = appData.monitorDevices.map(device => `
+                <div class="flex items-center justify-between p-3 ${device.status === 'normal' ? 'bg-green-50' : 'bg-yellow-50'} rounded-lg">
+                    <div class="flex items-center gap-3">
+                        <i class="fas fa-${device.icon} ${device.status === 'normal' ? 'text-green-600' : 'text-yellow-600'}"></i>
+                        <div>
+                            <p class="text-sm font-medium">${device.name}</p>
+                            <p class="text-xs text-slate-500">${device.count}</p>
+                        </div>
+                    </div>
+                    <span class="status-badge ${device.status === 'normal' ? 'status-normal' : 'status-warning'}">${device.status === 'normal' ? '在线' : '1 异常'}</span>
+                </div>
+            `).join('');
+        }
+
+        function updateDashboardStats() {
+            const totalValue = appData.inventory.reduce((sum, item) => sum + (item.qty * 15000), 0);
+            document.getElementById('dash-total-value').textContent = `¥${totalValue.toLocaleString()}`;
+            
+            const totalQty = appData.inventory.reduce((sum, item) => sum + item.qty, 0);
+            document.getElementById('dash-total-qty').textContent = totalQty.toLocaleString();
+            
+            const monthOut = appData.records.filter(r => r.type === 'out').length;
+            document.getElementById('dash-month-out').textContent = monthOut;
+        }
+
+        // ==================== 图表 ====================
+        function initCharts() {
+            const ctx = document.getElementById('inventoryChart').getContext('2d');
+            if (inventoryChartInstance) inventoryChartInstance.destroy();
+            
+            inventoryChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+                    datasets: [{
+                        label: '入库量',
+                        data: [45, 52, 38, 65, 48, 72, 58],
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }, {
+                        label: '出库量',
+                        data: [38, 45, 55, 42, 60, 48, 65],
+                        borderColor: '#f97316',
+                        backgroundColor: 'rgba(249, 115, 22, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        function initReportCharts() {
+            if (reportCharts.monthly) return;
+            
+            reportCharts.monthly = new Chart(document.getElementById('monthlyChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['1月', '2月', '3月', '4月', '5月', '6月'],
+                    datasets: [{
+                        label: '入库',
+                        data: [320, 280, 350, 290, 380, 340],
+                        backgroundColor: '#3b82f6'
+                    }, {
+                        label: '出库',
+                        data: [280, 310, 300, 340, 320, 360],
+                        backgroundColor: '#f97316'
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+            
+            reportCharts.category = new Chart(document.getElementById('categoryChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['搬运设备', '存储设备', '分拣设备', '包装设备', '信息化设备'],
+                    datasets: [{
+                        data: [42, 128, 15, 36, 89],
+                        backgroundColor: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+            
+            reportCharts.turnover = new Chart(document.getElementById('turnoverChart'), {
+                type: 'line',
+                data: {
+                    labels: ['1月', '2月', '3月', '4月', '5月', '6月'],
+                    datasets: [{
+                        label: '周转率',
+                        data: [4.2, 4.5, 3.8, 4.1, 4.6, 4.3],
+                        borderColor: '#10b981',
+                        tension: 0.4
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+            
+            reportCharts.ai = new Chart(document.getElementById('aiChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+                    datasets: [{
+                        label: '预警数',
+                        data: [12, 8, 15, 10, 18, 6, 9],
+                        backgroundColor: '#8b5cf6'
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function updateChartPeriod(period) {
+            document.querySelectorAll('.chart-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-50', 'text-blue-600', 'font-medium');
+                btn.classList.add('text-slate-500');
+            });
+            event.target.classList.add('bg-blue-50', 'text-blue-600', 'font-medium');
+            event.target.classList.remove('text-slate-500');
+            
+            const newData = period === 'week' ? [45, 52, 38, 65, 48, 72, 58] : 
+                           period === 'month' ? [320, 280, 350, 290, 380, 340] : 
+                           [2800, 3200, 2900, 3500, 3100, 3800];
+            inventoryChartInstance.data.datasets[0].data = newData;
+            inventoryChartInstance.update();
+        }
+
+        // ==================== 模态框 ====================
+        function openModal(type) {
+            if (!isAdmin) {
+                showToast('您没有操作权限，请联系管理员', 'error');
+                return;
+            }
+            
+            currentModalType = type;
+            const modal = document.getElementById('modal');
+            const title = document.getElementById('modal-title');
+            const content = document.getElementById('modal-content');
+            
+            modal.classList.remove('hidden');
+            
+            const forms = {
+                'in': {
+                    title: '入库登记',
+                    html: `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">入库单号</label>
+                                <input type="text" id="form-in-id" value="IN-${Date.now().toString().slice(-6)}" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-slate-50" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">入库日期</label>
+                                <input type="date" id="form-in-date" value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-slate-700 mb-1">装备名称</label>
+                                <select id="form-in-equipment" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                                    <option value="">请选择装备</option>
+                                    ${appData.inventory.map(item => `<option value="${item.code}">${item.name} (${item.code})</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">数量</label>
+                                <input type="number" id="form-in-qty" min="1" value="1" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">存放位置</label>
+                                <input type="text" id="form-in-location" placeholder="如: A1-01" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-slate-700 mb-1">备注</label>
+                                <textarea id="form-in-remark" rows="2" class="w-full px-3 py-2 border border-slate-200 rounded-lg"></textarea>
+                            </div>
+                        </div>
+                    `
+                },
+                'out': {
+                    title: '出库登记',
+                    html: `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">出库单号</label>
+                                <input type="text" id="form-out-id" value="OUT-${Date.now().toString().slice(-6)}" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-slate-50" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">出库日期</label>
+                                <input type="date" id="form-out-date" value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-slate-700 mb-1">装备名称</label>
+                                <select id="form-out-equipment" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                                    <option value="">请选择装备</option>
+                                    ${appData.inventory.filter(i => i.qty > 0).map(item => `<option value="${item.code}">${item.name} (库存: ${item.qty})</option>`).join('')}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">数量</label>
+                                <input type="number" id="form-out-qty" min="1" value="1" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">客户名称</label>
+                                <input type="text" id="form-out-customer" placeholder="请输入客户名称" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-slate-700 mb-1">备注</label>
+                                <textarea id="form-out-remark" rows="2" class="w-full px-3 py-2 border border-slate-200 rounded-lg"></textarea>
+                            </div>
+                        </div>
+                    `
+                },
+                'purchase': {
+                    title: '新建采购单',
+                    html: `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">采购单号</label>
+                                <input type="text" id="form-po-id" value="PO-${Date.now().toString().slice(-6)}" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-slate-50" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">供应商</label>
+                                <select id="form-po-supplier" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                                    ${appData.suppliers.map(s => `<option value="${s.name}">${s.name}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-slate-700 mb-1">采购内容</label>
+                                <input type="text" id="form-po-items" placeholder="如: 电动叉车 x5" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">金额 (元)</label>
+                                <input type="number" id="form-po-amount" min="0" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">预计到货</label>
+                                <input type="date" id="form-po-delivery" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                        </div>
+                    `
+                },
+                'sale': {
+                    title: '新建销售单',
+                    html: `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">销售单号</label>
+                                <input type="text" id="form-so-id" value="SO-${Date.now().toString().slice(-6)}" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-slate-50" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">客户名称</label>
+                                <input type="text" id="form-so-customer" placeholder="请输入客户名称" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-slate-700 mb-1">销售内容</label>
+                                <input type="text" id="form-so-items" placeholder="如: 电动叉车 x5, 货架 x10" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">金额 (元)</label>
+                                <input type="number" id="form-so-amount" min="0" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">交货日期</label>
+                                <input type="date" id="form-so-delivery" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                        </div>
+                    `
+                },
+                'addSupplier': {
+                    title: '添加供应商',
+                    html: `
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">供应商名称</label>
+                                <input type="text" id="form-supplier-name" placeholder="请输入供应商名称" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">联系人</label>
+                                <input type="text" id="form-supplier-contact" placeholder="请输入联系人" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">联系电话</label>
+                                <input type="tel" id="form-supplier-phone" placeholder="请输入联系电话" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">主营产品</label>
+                                <input type="text" id="form-supplier-products" placeholder="请输入主营产品" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                        </div>
+                    `
+                },
+                'addEquipment': {
+                    title: '新增装备',
+                    html: `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">资产编号</label>
+                                <input type="text" id="form-eq-code" value="EQ-${new Date().getFullYear()}-${String(appData.equipment.length + 1).padStart(3, '0')}" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-slate-50" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">装备名称</label>
+                                <input type="text" id="form-eq-name" placeholder="请输入装备名称" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">型号规格</label>
+                                <input type="text" id="form-eq-spec" placeholder="请输入型号规格" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">购入日期</label>
+                                <input type="date" id="form-eq-date" value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div class="md:col-span-2">
+                                <label class="block text-sm font-medium text-slate-700 mb-1">备注</label>
+                                <textarea id="form-eq-remark" rows="2" class="w-full px-3 py-2 border border-slate-200 rounded-lg"></textarea>
+                            </div>
+                        </div>
+                    `
+                },
+                'changePassword': {
+                    title: '修改密码',
+                    html: `
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">当前密码</label>
+                                <input type="password" id="form-pwd-old" placeholder="请输入当前密码" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">新密码</label>
+                                <input type="password" id="form-pwd-new" placeholder="请输入新密码" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-1">确认新密码</label>
+                                <input type="password" id="form-pwd-confirm" placeholder="请再次输入新密码" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                            </div>
+                        </div>
+                    `
+                }
+            };
+            
+            const form = forms[type];
+            if (form) {
+                title.textContent = form.title;
+                content.innerHTML = form.html;
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.add('hidden');
+            currentModalType = '';
+        }
+
+        function submitForm() {
+            switch(currentModalType) {
+                case 'in':
+                    const inCode = document.getElementById('form-in-equipment').value;
+                    const inQty = parseInt(document.getElementById('form-in-qty').value);
+                    if (!inCode || !inQty) {
+                        showToast('请填写完整信息', 'error');
+                        return;
+                    }
+                    const inItem = appData.inventory.find(i => i.code === inCode);
+                    if (inItem) {
+                        inItem.qty += inQty;
+                        inItem.lastIn = new Date().toISOString().split('T')[0];
+                        appData.records.unshift({
+                            id: document.getElementById('form-in-id').value,
+                            name: inItem.name,
+                            type: 'in',
+                            qty: inQty,
+                            status: '已入库',
+                            time: '刚刚',
+                            timeRaw: new Date()
+                        });
+                        showToast(`入库成功：${inItem.name} +${inQty}`, 'success');
+                    }
+                    break;
+                    
+                case 'out':
+                    const outCode = document.getElementById('form-out-equipment').value;
+                    const outQty = parseInt(document.getElementById('form-out-qty').value);
+                    if (!outCode || !outQty) {
+                        showToast('请填写完整信息', 'error');
+                        return;
+                    }
+                    const outItem = appData.inventory.find(i => i.code === outCode);
+                    if (outItem) {
+                        if (outItem.qty < outQty) {
+                            showToast('库存不足', 'error');
+                            return;
+                        }
+                        outItem.qty -= outQty;
+                        outItem.lastOut = new Date().toISOString().split('T')[0];
+                        appData.records.unshift({
+                            id: document.getElementById('form-out-id').value,
+                            name: outItem.name,
+                            type: 'out',
+                            qty: outQty,
+                            status: '已发货',
+                            time: '刚刚',
+                            timeRaw: new Date()
+                        });
+                        showToast(`出库成功：${outItem.name} -${outQty}`, 'success');
+                    }
+                    break;
+                    
+                case 'purchase':
+                    const poSupplier = document.getElementById('form-po-supplier').value;
+                    const poItems = document.getElementById('form-po-items').value;
+                    const poAmount = document.getElementById('form-po-amount').value;
+                    if (!poItems || !poAmount) {
+                        showToast('请填写完整信息', 'error');
+                        return;
+                    }
+                    appData.purchaseOrders.unshift({
+                        id: document.getElementById('form-po-id').value,
+                        supplier: poSupplier,
+                        items: poItems,
+                        amount: parseInt(poAmount),
+                        status: '待审核',
+                        date: new Date().toISOString().split('T')[0]
+                    });
+                    showToast('采购单创建成功', 'success');
+                    renderPurchaseList();
+                    break;
+                    
+                case 'sale':
+                    const soCustomer = document.getElementById('form-so-customer').value;
+                    const soItems = document.getElementById('form-so-items').value;
+                    const soAmount = document.getElementById('form-so-amount').value;
+                    if (!soCustomer || !soItems || !soAmount) {
+                        showToast('请填写完整信息', 'error');
+                        return;
+                    }
+                    appData.salesOrders.unshift({
+                        id: document.getElementById('form-so-id').value,
+                        customer: soCustomer,
+                        items: soItems,
+                        amount: parseInt(soAmount),
+                        status: '待发货',
+                        date: new Date().toISOString().split('T')[0]
+                    });
+                    showToast('销售单创建成功', 'success');
+                    renderSalesTable();
+                    break;
+                    
+                case 'addSupplier':
+                    const sName = document.getElementById('form-supplier-name').value;
+                    if (!sName) {
+                        showToast('请输入供应商名称', 'error');
+                        return;
+                    }
+                    appData.suppliers.push({
+                        name: sName,
+                        years: 0,
+                        rating: 100,
+                        initial: sName.charAt(0),
+                        color: 'blue'
+                    });
+                    showToast('供应商添加成功', 'success');
+                    renderSuppliers();
+                    break;
+                    
+                case 'addEquipment':
+                    const eqName = document.getElementById('form-eq-name').value;
+                    const eqSpec = document.getElementById('form-eq-spec').value;
+                    if (!eqName || !eqSpec) {
+                        showToast('请填写完整信息', 'error');
+                        return;
+                    }
+                    appData.equipment.push({
+                        code: document.getElementById('form-eq-code').value,
+                        name: eqName,
+                        spec: eqSpec,
+                        date: document.getElementById('form-eq-date').value,
+                        status: 'normal',
+                        nextMaint: new Date(Date.now() + 90 * 86400000).toISOString().split('T')[0]
+                    });
+                    showToast('装备添加成功', 'success');
+                    renderEquipmentTable();
+                    break;
+                    
+                case 'changePassword':
+                    const oldPwd = document.getElementById('form-pwd-old').value;
+                    const newPwd = document.getElementById('form-pwd-new').value;
+                    const confirmPwd = document.getElementById('form-pwd-confirm').value;
+                    if (oldPwd !== '123456') {
+                        showToast('当前密码错误', 'error');
+                        return;
+                    }
+                    if (newPwd !== confirmPwd) {
+                        showToast('两次输入的密码不一致', 'error');
+                        return;
+                    }
+                    showToast('密码修改成功', 'success');
+                    break;
+            }
+            
+            closeModal();
+            updateDashboardStats();
+            renderInventoryTable();
+            renderRecentRecords();
+        }
+
+        // ==================== 交互功能 ====================
+        function editInventory(code) {
+            if (!isAdmin) {
+                showToast('您没有编辑权限', 'error');
+                return;
+            }
+            
+            const item = appData.inventory.find(i => i.code === code);
+            if (!item) return;
+            
+            currentModalType = 'editInventory';
+            document.getElementById('modal').classList.remove('hidden');
+            document.getElementById('modal-title').textContent = '编辑库存';
+            document.getElementById('modal-content').innerHTML = `
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">装备名称</label>
+                        <input type="text" value="${item.name}" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-slate-50" readonly>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">当前库存</label>
+                        <input type="number" id="edit-qty" value="${item.qty}" min="0" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">存放位置</label>
+                        <input type="text" id="edit-location" value="${item.location}" class="w-full px-3 py-2 border border-slate-200 rounded-lg">
+                    </div>
+                </div>
+            `;
+            
+            const submitBtn = document.querySelector('#modal button[onclick="submitForm()"]');
+            submitBtn.onclick = function() {
+                item.qty = parseInt(document.getElementById('edit-qty').value);
+                item.location = document.getElementById('edit-location').value;
+                item.status = item.qty === 0 ? 'danger' : item.qty < 5 ? 'warning' : 'normal';
+                showToast('库存更新成功', 'success');
+                closeModal();
+                renderInventoryTable();
+                updateDashboardStats();
+                submitBtn.onclick = submitForm;
+            };
+        }
+
+        function viewInventoryDetail(code) {
+            const item = appData.inventory.find(i => i.code === code);
+            if (item) {
+                showToast(`${item.name} - 库存: ${item.qty} - 位置: ${item.location}`, 'info');
+            }
+        }
+
+        function viewRecord(id) {
+            const record = appData.records.find(r => r.id === id);
+            if (record) {
+                showToast(`单号: ${record.id} | ${record.name} | ${record.type === 'in' ? '入库' : '出库'} ${record.qty}`, 'info');
+            }
+        }
+
+        function processSale(id) {
+            if (!isAdmin) return;
+            
+            const order = appData.salesOrders.find(o => o.id === id);
+            if (!order) return;
+            
+            if (order.status === '待发货') {
+                order.status = '已发货';
+                showToast(`订单 ${id} 已发货`, 'success');
+                renderSalesTable();
+            } else {
+                showToast(`订单 ${id} 状态: ${order.status}`, 'info');
+            }
+        }
+
+        function cancelSale(id) {
+            if (!isAdmin) return;
+            
+            const order = appData.salesOrders.find(o => o.id === id);
+            if (order) {
+                appData.salesOrders = appData.salesOrders.filter(o => o.id !== id);
+                showToast('订单已取消', 'info');
+                renderSalesTable();
+            }
+        }
+
+        function viewSaleDetail(id) {
+            const order = appData.salesOrders.find(o => o.id === id);
+            if (order) {
+                showToast(`订单 ${id} | 客户: ${order.customer} | 金额: ¥${order.amount.toLocaleString()}`, 'info');
+            }
+        }
+
+        function maintainEquipment(code) {
+            if (!isAdmin) return;
+            
+            const item = appData.equipment.find(e => e.code === code);
+            if (item) {
+                item.status = item.status === 'normal' ? 'warning' : 'normal';
+                item.nextMaint = new Date(Date.now() + 90 * 86400000).toISOString().split('T')[0];
+                showToast(`${item.name} 维保状态已更新`, 'success');
+                renderEquipmentTable();
+            }
+        }
+
+        function viewEquipmentDetail(code) {
+            const item = appData.equipment.find(e => e.code === code);
+            if (item) {
+                showToast(`${item.name} (${item.spec}) - 购入: ${item.date} - 下次维保: ${item.nextMaint}`, 'info');
+            }
+        }
+
+        function filterEquipmentCategory(category) {
+            showToast(`已筛选: ${category}`, 'info');
+        }
+
+        function searchEquipment(keyword) {
+            const tbody = document.getElementById('equipment-table-body');
+            const filtered = appData.equipment.filter(item => 
+                item.name.includes(keyword) || item.code.includes(keyword) || item.spec.includes(keyword)
+            );
+            
+            tbody.innerHTML = filtered.map(item => `
+                <tr class="table-row">
+                    <td class="p-4 font-mono">${item.code}</td>
+                    <td class="p-4 font-medium">${item.name}</td>
+                    <td class="p-4">${item.spec}</td>
+                    <td class="p-4">${item.date}</td>
+                    <td class="p-4"><span class="status-badge ${item.status === 'normal' ? 'status-normal' : 'status-warning'}">${item.status === 'normal' ? '使用中' : '维护中'}</span></td>
+                    <td class="p-4">${item.nextMaint}</td>
+                    <td class="p-4">
+                        ${isAdmin ? `<button onclick="maintainEquipment('${item.code}')" class="text-blue-600 hover:text-blue-800 text-sm mr-2">维保</button>` : ''}
+                        <button onclick="viewEquipmentDetail('${item.code}')" class="text-slate-400 hover:text-slate-600 text-sm">详情</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function deleteSupplier(name) {
+            if (!isAdmin) return;
+            
+            if (confirm(`确定要删除供应商 "${name}" 吗？`)) {
+                appData.suppliers = appData.suppliers.filter(s => s.name !== name);
+                showToast('供应商已删除', 'info');
+                renderSuppliers();
+            }
+        }
+
+        function autoRestock() {
+            if (!isAdmin) return;
+            
+            showToast('已自动生成采购建议单', 'success');
+            appData.aiLogs.unshift({
+                type: 'success',
+                title: '自动补货已触发',
+                content: '系统已根据库存预警自动生成采购单 PO-AI-001，等待审核。',
+                time: new Date().toLocaleTimeString(),
+                icon: 'check',
+                color: 'green'
+            });
+            renderAILogs();
+        }
+
+        function ignoreAlert() {
+            showToast('已忽略该预警', 'info');
+        }
+
+        function filterSales(type) {
+            showToast(`筛选: ${type === 'all' ? '全部订单' : type === 'pending' ? '待发货' : type === 'amount' ? '按金额' : '按履约率'}`, 'info');
+        }
+
+        function exportInventory() {
+            if (!isAdmin) return;
+            
+            showToast('正在导出库存数据...', 'info');
+            setTimeout(() => showToast('导出成功！文件已下载', 'success'), 1500);
+        }
+
+        function exportReport(type) {
+            if (!isAdmin) return;
+            
+            showToast(`正在导出${type === 'excel' ? 'Excel' : 'PDF'}报表...`, 'info');
+            setTimeout(() => showToast('报表导出成功！', 'success'), 1500);
+        }
+
+        function handleGlobalSearch(keyword) {
+            if (!keyword || keyword.length < 2) return;
+            
+            const results = [];
+            appData.inventory.forEach(item => {
+                if (item.name.includes(keyword) || item.code.includes(keyword)) {
+                    results.push({ type: '库存', name: item.name, code: item.code });
+                }
+            });
+            appData.salesOrders.forEach(order => {
+                if (order.id.includes(keyword) || order.customer.includes(keyword)) {
+                    results.push({ type: '销售', name: order.customer, code: order.id });
+                }
+            });
+            
+            if (results.length > 0) {
+                showToast(`找到 ${results.length} 条结果`, 'info');
+            }
+        }
+
+        function showNotifications() {
+            showToast('您有 3 条未读通知', 'info');
+        }
+
+        // ==================== 设置功能 ====================
+        function toggleSetting(key) {
+            appData.settings[key] = document.getElementById(`setting-${key}`).checked;
+            showToast('设置已更新', 'success');
+        }
+
+        function updateThreshold(key, value) {
+            appData.settings[key] = parseInt(value);
+        }
+
+        function saveSettings() {
+            showToast('设置保存成功', 'success');
+        }
+
+        function resetSettings() {
+            document.getElementById('setting-safe-days').value = 7;
+            document.getElementById('setting-temp-limit').value = 28;
+            document.getElementById('setting-humidity-limit').value = 80;
+            document.getElementById('setting-stale-days').value = 90;
+            showToast('设置已重置', 'info');
+        }
+
+        // ==================== Toast 通知 ====================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-green-500',
+                error: 'bg-red-500',
+                warning: 'bg-yellow-500',
+                info: 'bg-blue-500'
+            };
+            
+            const icons = {
+                success: 'check-circle',
+                error: 'times-circle',
+                warning: 'exclamation-circle',
+                info: 'info-circle'
+            };
+            
+            toast.className = `toast ${colors[type]} text-white px-6 py-3 rounded-xl shadow-lg flex items-center gap-3 min-w-[300px]`;
+            toast.innerHTML = `
+                <i class="fas fa-${icons[type]}"></i>
+                <span class="text-sm font-medium">${message}</span>
+                <button onclick="this.parentElement.remove()" class="ml-auto text-white/80 hover:text-white">
+                    <i class="fas fa-times"></i>
+                </button>
+            `;
+            
+            container.appendChild(toast);
+            
+            setTimeout(() => {
+                if (toast.parentElement) {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateX(100%)';
+                    setTimeout(() => toast.remove(), 300);
+                }
+            }, 3000);
+        }
+
+        // 点击外部关闭用户菜单
+        document.addEventListener('click', function(e) {
+            const userMenu = document.getElementById('user-menu');
+            const avatar = document.querySelector('[onclick="toggleUserMenu()"]');
+            if (!userMenu.contains(e.target) && e.target !== avatar && !avatar.contains(e.target)) {
+                userMenu.classList.add('hidden');
+            }
+        });
+
+        function toggleUserMenu() {
+            const menu = document.getElementById('user-menu');
+            menu.classList.toggle('hidden');
+        }
+
+        function showChangePassword() {
+            toggleUserMenu();
+            openModal('changePassword');
+        }
+    </script>
+</body>
+</html>
